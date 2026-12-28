@@ -130,11 +130,7 @@ func TraceRequest(tr opentracing.Tracer, req *http.Request, options ...ClientOpt
 		opt(opts)
 	}
 	ht := &Tracer{tr: tr, opts: opts}
-	ctx := req.Context()
-	if !opts.disableClientTrace {
-		ctx = httptrace.WithClientTrace(ctx, ht.clientTrace())
-	}
-	req = req.WithContext(context.WithValue(ctx, keyTracer, ht))
+	req = req.WithContext(context.WithValue(req.Context(), keyTracer, ht))
 	return req, ht
 }
 
@@ -184,6 +180,10 @@ func (t *Transport) RoundTrip(req *http.Request) (*http.Response, error) {
 	}
 
 	sp := tracer.start(req)
+	// Install callbacks only once the transport has started their span.
+	if !tracer.opts.disableClientTrace {
+		req = req.WithContext(httptrace.WithClientTrace(req.Context(), tracer.clientTrace()))
+	}
 
 	ext.HTTPMethod.Set(sp, req.Method)
 	ext.HTTPUrl.Set(sp, tracer.opts.urlTagFunc(req.URL))
