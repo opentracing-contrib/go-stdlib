@@ -345,3 +345,27 @@ func TestClientCustomURL(t *testing.T) {
 		})
 	}
 }
+
+func TestTraceRequestWithoutTransport(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tr := mocktracer.New()
+	req, ht := TraceRequest(tr, req)
+	defer ht.Finish()
+	resp, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = resp.Body.Close()
+	if ht.Span() != nil {
+		t.Fatal("request without tracing transport started a span")
+	}
+}
